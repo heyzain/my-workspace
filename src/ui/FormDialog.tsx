@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 
 export interface Field { name: string; label: string; value?: string; required?: boolean;
-  type?: 'text' | 'date'; options?: ReadonlyArray<readonly [string, string]>; }
+  type?: 'text' | 'date' | 'multiline'; options?: ReadonlyArray<readonly [string, string]>; }
 export type FormValues = Readonly<Record<string, string>>;
 
 interface Props {
@@ -23,7 +23,7 @@ export function FormDialog({ title, submitLabel, fields = [], children, onCancel
     if (fields.some(field => field.required && !values[field.name])) {
       const field = fields.find(item => item.required && !values[item.name]);
       const input = field && event.currentTarget.elements.namedItem(field.name);
-      if (input instanceof HTMLInputElement) {
+      if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
         input.setCustomValidity('Enter a value.');
         input.reportValidity();
       }
@@ -38,7 +38,9 @@ export function FormDialog({ title, submitLabel, fields = [], children, onCancel
       {fields.map(field => <label key={field.name}>{field.label}
         {field.options ? <select name={field.name} defaultValue={field.value} required={field.required}>
           {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select> : <input type={field.type ?? 'text'} name={field.name} defaultValue={field.value} required={field.required}
+        </select> : field.type === 'multiline' ? <textarea rows={4} name={field.name}
+          defaultValue={field.value} required={field.required} onInput={event => event.currentTarget.setCustomValidity('')} /> :
+          <input type={field.type ?? 'text'} name={field.name} defaultValue={field.value} required={field.required}
           onInput={event => event.currentTarget.setCustomValidity('')} />}
       </label>)}
       <div className="btns"><button type="button" className="ghost" onClick={onCancel}>Cancel</button>

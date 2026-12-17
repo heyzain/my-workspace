@@ -4,7 +4,11 @@ import { TitleBar } from './shell/TitleBar';
 import { NavigationDialog } from './shell/NavigationDialog';
 import { HomeView } from './home/HomeView';
 import { PageHeading } from './ui/PageHeading';
-import type { FormValues } from './ui/FormDialog';
+import { FormDialog, type FormValues } from './ui/FormDialog';
+import { InboxView } from './capture/InboxView';
+import { NotesView } from './capture/NotesView';
+import { useCapture } from './capture/useCapture';
+import { types as captureTypes, type Capture, type Note } from './capture/model';
 import { pages, type Page, type Space } from './shell/navigation';
 import { ProjectsView } from './projects/ProjectsView';
 import { ProjectDialog, type ProjectForm } from './projects/ProjectDialog';
@@ -30,6 +34,10 @@ export default function App() {
   const [form, setForm] = useState<ProjectForm | null>(null);
   const projects = useProjects();
   const agenda = useAgendaFlow(space);
+  const capture = useCapture(space);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [deleteNote, setDeleteNote] = useState<Note>();
+  const [notice, setNotice] = useState('');
   const [dayTab, setDayTab] = useState<DayTab>('plan');
   const projectName = (id: string) => projects.state.projects.find(project => project.id === id)?.name ?? 'No project';
   const { state } = projects;
@@ -50,14 +58,41 @@ export default function App() {
 
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!form && !agenda.form && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (form || agenda.form || captureOpen || deleteNote || searchOpen) return;
+      if (event.altKey && event.code === 'KeyN') {
+        event.preventDefault();
+        setCaptureOpen(true);
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setSearchOpen(true);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [form, agenda.form]);
+  }, [form, agenda.form, captureOpen, deleteNote, searchOpen]);
+
+  useLayoutEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function makeTask(item: Capture) {
+    const id = 'capture-' + item.id;
+    const saved = agenda.update(previous => previous.tasks.some(task => task.id === id) ? previous : ({ ...previous,
+      tasks: [...previous.tasks, { id, space: item.space, title: item.text, projectId: '', status: 'planned',
+        plannedFor: agenda.today, completedOn: null }] }));
+    if (saved && capture.dismiss(item)) setNotice('Added to My Day');
+  }
+
+  function openNote(id: string) { capture.select(id); navigate('notes'); }
+  function addNote(projectId?: string) { if (capture.addNote(projectId)) navigate('notes'); }
+  function saveCapture(values: FormValues) {
+    const saved = capture.capture(values.text, values.kind);
+    if (saved) setNotice('Captured to Inbox');
+    return saved;
+  }
 
   function renderResume(project: Project) {
     return <ResumeCard project={project} session={state.session} onStart={() => projects.start(project)}
@@ -91,8 +126,8 @@ export default function App() {
   }
 
   return <div id="app">
-    <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} />
-    {(projects.error || agenda.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error}</div>}
+    <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} onCapture={() => setCaptureOpen(true)} />
+    {(projects.error || agenda.error || capture.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error}</div>}
     <main id="view" key={page}>
       {page === 'home' ? <HomeView space={space} onNavigate={navigate} projects={visible}
         resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })}
@@ -102,14 +137,28 @@ export default function App() {
           tab={dayTab} onTab={setDayTab} onForm={agenda.setForm} actions={agenda.actions} projectName={projectName} />
         : page === 'projects' ? <ProjectsView projects={visible} active={active} history={state.history}
           resume={renderResume} tasks={agenda.tasks} today={agenda.today} taskActions={agenda.actions}
-          onAddTask={id => agenda.setForm({ kind: 'addTask', projectId: id })} onOpen={openProject} onBack={() => setProjectId(undefined)} onForm={setForm}
+          onAddTask={id => agenda.setForm({ kind: 'addTask', projectId: id })} notes={capture.notes} onAddNote={addNote} onNote={openNote} onOpen={openProject} onBack={() => setProjectId(undefined)} onForm={setForm}
           onRemoveResource={(project, resource) => projects.update(previous => changeProject(previous, project.id,
             { resources: project.resources.filter(item => item !== resource) }))} />
+        : page === 'inbox' ? <InboxView items={capture.inbox} onCapture={() => setCaptureOpen(true)} onTask={makeTask}
+          onNote={item => { if (capture.toNote(item)) { setNotice('Saved as a note'); navigate('notes'); } }}
+          onDismiss={item => { if (capture.dismiss(item)) setNotice('Inbox item dismissed'); }} />
+        : page === 'notes' ? <NotesView notes={capture.notes} selected={capture.selected} projects={visible}
+          onNew={() => addNote()} onSelect={capture.select} onEdit={capture.edit} onDelete={setDeleteNote} />
         : <section className="pg col"><PageHeading title={pages[page].label} />
           <div className="empty">{pages[page].summary}</div></section>}
     </main>
     <div className="fade" aria-hidden="true" />
-    <Dock page={page} onNavigate={navigate} inboxCount={space === 'work' ? 2 : 1} />
+    <Dock page={page} onNavigate={navigate} inboxCount={capture.inbox.length} />
+    {notice && <div id="toast" role="status">{notice}</div>}
+    {captureOpen && <FormDialog title="Quick Capture" submitLabel="Capture"
+      fields={[{ name: 'text', label: 'What\u2019s on your mind?', type: 'multiline', required: true },
+        { name: 'kind', label: 'Type', options: captureTypes, value: 'idea' }]}
+      onCancel={() => setCaptureOpen(false)} onSubmit={saveCapture} />}
+    {deleteNote && <FormDialog title="Delete note?" submitLabel="Delete note"
+      onCancel={() => setDeleteNote(undefined)} onSubmit={() => capture.removeNote(deleteNote)}>
+      <p className="mut">Remove {deleteNote.title || 'this untitled note'}?</p>
+    </FormDialog>}
     {searchOpen && <NavigationDialog onClose={() => setSearchOpen(false)} onNavigate={navigate} />}
     {agenda.form && <AgendaDialog form={agenda.form} projects={visible} today={agenda.today} onCancel={() => agenda.setForm(null)} onSubmit={agenda.submit} />}
     {form && <ProjectDialog form={form} onCancel={() => setForm(null)} onSubmit={submit} />}

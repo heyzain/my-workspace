@@ -1,6 +1,7 @@
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { demo } from '../home/demo';
+import { TaskRow, type TaskActions } from '../agenda/TaskRow';
+import type { Task } from '../agenda/model';
 import { PageHeading } from '../ui/PageHeading';
 import type { Entry, Project } from './model';
 import type { ProjectForm } from './ProjectDialog';
@@ -8,6 +9,7 @@ import type { ProjectForm } from './ProjectDialog';
 interface Props {
   projects: readonly Project[]; active?: Project; history: readonly Entry[];
   onOpen: (id: string) => void; onBack: () => void; onForm: (form: ProjectForm) => void;
+  tasks: readonly Task[]; today: string; taskActions: TaskActions; onAddTask: (id: string) => void;
   onRemoveResource: (project: Project, resource: string) => void;
   resume: (project: Project) => ReactNode;
 }
@@ -16,7 +18,7 @@ const sampleNotes: Readonly<Record<string, readonly string[]>> = {
   'work-0': ['EventSeat API notes'], 'work-1': ['UI spec review checklist'],
 };
 
-export function ProjectsView({ projects, active, history, onOpen, onBack, onForm, onRemoveResource, resume }: Props) {
+export function ProjectsView({ projects, active, history, onOpen, onBack, onForm, onRemoveResource, resume, tasks, today, taskActions, onAddTask }: Props) {
   if (!active) return <div className="pg col">
     <PageHeading title="Projects" subtitle="Each project is a working space with tasks, notes, resources and saved progress."
       actions={<button className="pri" type="button" onClick={() => onForm({ kind: 'new' })}><Plus className="ic" />New project</button>} />
@@ -30,9 +32,7 @@ export function ProjectsView({ projects, active, history, onOpen, onBack, onForm
   </div>;
 
   const entries = history.filter(entry => entry.projectId === active.id).slice(-12).reverse();
-  const sampleIndex = /^(work|personal)-(\d+)$/.exec(active.id)?.[2];
-  const original = sampleIndex !== undefined ? demo[active.space].projects[Number(sampleIndex)] : undefined;
-  const sampleTasks = original ? demo[active.space].tasks.filter(task => task.project.split(' · ')[0] === original.name) : [];
+  const projectTasks = tasks.filter(task => task.projectId === active.id);
   const notes = sampleNotes[active.id] ?? [];
   return <div className="pg col">
     <button className="lnk all-projects" type="button" onClick={onBack}><ArrowLeft className="ic" />All projects</button>
@@ -46,8 +46,9 @@ export function ProjectsView({ projects, active, history, onOpen, onBack, onForm
       {active.resources.map(resource => <span key={resource} className="ch">{resource}</span>)}
       <button type="button" className="ch" onClick={() => onForm({ kind: 'resource', project: active })}><Plus className="ic" />Add</button>
     </div>
-    <details className="panel" open><summary>Tasks <small>{sampleTasks.length} open</small></summary>
-      {sampleTasks.length ? sampleTasks.map(task => <div className="row" key={task.title}><b>{task.title}</b></div>) : <p className="mut">No tasks yet.</p>}
+    <details className="panel" open><summary>Tasks <small>{projectTasks.filter(task => task.status !== 'done').length} open</small></summary>
+      {projectTasks.length ? projectTasks.map(task => <TaskRow key={task.id} task={task} today={today} projectName={active.name} actions={taskActions} />) : <p className="mut">No tasks yet.</p>}
+      <button type="button" className="ghost project-edit-context" onClick={() => onAddTask(active.id)}>Add task</button>
     </details>
     <details className="panel"><summary>Notes <small>{notes.length}</small></summary>
       {notes.length ? notes.map(note => <div className="row" key={note}><b>{note}</b></div>) : <p className="mut">No notes yet.</p>}

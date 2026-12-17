@@ -1,7 +1,7 @@
 # My Workspace
 
 A Windows-first Tauri + React + TypeScript desktop workspace based on the v6 prototype.
-The desktop shell, Home layout, Projects and Resume Work are implemented. Capture, task editing and shortcut launching are not implemented yet.
+The desktop shell, Home layout, Projects, Resume Work, My Day and deadlines are implemented. Quick Capture, Notes, End Day and the full shortcut workflows are still upcoming.
 
 - Install: `npm ci`
 - Desktop development: `npm run tauri dev`

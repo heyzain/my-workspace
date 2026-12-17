@@ -1,29 +1,12 @@
-import { useRef, useState } from 'react';
-import { addEntry, changeProject, type Project, type ProjectState } from './model';
-import { loadProjects, saveProjects } from './repository';
+import { useLocalRecord } from '../storage/useLocalRecord';
+import { addEntry, changeProject, createInitialState, type Project } from './model';
+import { decodeProjects } from './repository';
 
 const unavailable = 'Changes could not be saved to this device. Existing saved data has not been overwritten.';
 
 export function useProjects() {
-  const [initial] = useState(loadProjects);
-  const [state, setState] = useState(initial.state);
-  const [error, setError] = useState(initial.blocked ? unavailable : '');
-  const current = useRef(initial.state);
-
-  function update(change: (state: ProjectState) => ProjectState) {
-    if (initial.blocked) return false;
-    const next = change(current.current);
-    try {
-      saveProjects(next);
-    } catch {
-      setError(unavailable);
-      return false;
-    }
-    current.current = next;
-    setState(next);
-    setError('');
-    return true;
-  }
+  const { state, update, error } = useLocalRecord({ key: 'my-workspace.projects.v1',
+    seed: createInitialState, decode: decodeProjects, errorMessage: unavailable });
 
   function start(project: Project) {
     return update(state => {

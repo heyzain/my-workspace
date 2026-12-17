@@ -10,6 +10,9 @@ import { ProjectsView } from './projects/ProjectsView';
 import { ProjectDialog, type ProjectForm } from './projects/ProjectDialog';
 import { ResumeCard } from './projects/ResumeCard';
 import { changeProject, chooseProject, newProject, type Project } from './projects/model';
+import { AgendaDialog } from './agenda/AgendaDialog';
+import { DayView, type DayTab } from './agenda/DayView';
+import { useAgendaFlow } from './agenda/useAgendaFlow';
 import { useProjects } from './projects/useProjects';
 import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
@@ -26,6 +29,9 @@ export default function App() {
   const [projectId, setProjectId] = useState<string>();
   const [form, setForm] = useState<ProjectForm | null>(null);
   const projects = useProjects();
+  const agenda = useAgendaFlow(space);
+  const [dayTab, setDayTab] = useState<DayTab>('plan');
+  const projectName = (id: string) => projects.state.projects.find(project => project.id === id)?.name ?? 'No project';
   const { state } = projects;
   const visible = state.projects.filter(project => project.space === space);
   const selected = chooseProject(state, space, visible);
@@ -34,6 +40,7 @@ export default function App() {
   function navigate(next: Page) {
     setProjectId(undefined);
     setPage(next);
+    if (next === 'day') setDayTab('plan');
   }
 
   function openProject(id: string) {
@@ -43,14 +50,14 @@ export default function App() {
 
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!form && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!form && !agenda.form && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setSearchOpen(true);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [form]);
+  }, [form, agenda.form]);
 
   function renderResume(project: Project) {
     return <ResumeCard project={project} session={state.session} onStart={() => projects.start(project)}
@@ -85,12 +92,17 @@ export default function App() {
 
   return <div id="app">
     <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} />
-    {projects.error && <div className="workspace-error" role="alert">{projects.error}</div>}
+    {(projects.error || agenda.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error}</div>}
     <main id="view" key={page}>
       {page === 'home' ? <HomeView space={space} onNavigate={navigate} projects={visible}
-        resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })} />
+        resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })}
+        focus={agenda.focus} deadlines={agenda.deadlines} today={agenda.today} taskActions={agenda.actions}
+        onAgendaForm={agenda.setForm} projectName={projectName} onLog={() => { navigate('day'); setDayTab('log'); }} />
+        : page === 'day' ? <DayView key={space} today={agenda.today} tasks={agenda.tasks} focus={agenda.focus} completions={agenda.completions}
+          tab={dayTab} onTab={setDayTab} onForm={agenda.setForm} actions={agenda.actions} projectName={projectName} />
         : page === 'projects' ? <ProjectsView projects={visible} active={active} history={state.history}
-          resume={renderResume} onOpen={openProject} onBack={() => setProjectId(undefined)} onForm={setForm}
+          resume={renderResume} tasks={agenda.tasks} today={agenda.today} taskActions={agenda.actions}
+          onAddTask={id => agenda.setForm({ kind: 'addTask', projectId: id })} onOpen={openProject} onBack={() => setProjectId(undefined)} onForm={setForm}
           onRemoveResource={(project, resource) => projects.update(previous => changeProject(previous, project.id,
             { resources: project.resources.filter(item => item !== resource) }))} />
         : <section className="pg col"><PageHeading title={pages[page].label} />
@@ -99,6 +111,7 @@ export default function App() {
     <div className="fade" aria-hidden="true" />
     <Dock page={page} onNavigate={navigate} inboxCount={space === 'work' ? 2 : 1} />
     {searchOpen && <NavigationDialog onClose={() => setSearchOpen(false)} onNavigate={navigate} />}
+    {agenda.form && <AgendaDialog form={agenda.form} projects={visible} today={agenda.today} onCancel={() => agenda.setForm(null)} onSubmit={agenda.submit} />}
     {form && <ProjectDialog form={form} onCancel={() => setForm(null)} onSubmit={submit} />}
   </div>;
 }

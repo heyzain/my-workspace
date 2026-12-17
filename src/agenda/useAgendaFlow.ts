@@ -23,6 +23,10 @@ export function useAgendaFlow(space: Space) {
       item.id === task.id ? { ...item, plannedFor: visibleToday(item, today) ? null : today } : item) })),
     cycle: task => update(previous => changeTaskStatus(previous, task, cycle[task.status], today)),
   };
+  function place(task: Task, placement: Placement) {
+    return update(previous => ({ ...previous, tasks: previous.tasks.map(item =>
+      item.id === task.id ? { ...item, plannedFor: dateFor(placement, today) } : item) }));
+  }
   function submit(values: FormValues) {
     if (!form) return false;
     switch (form.kind) {
@@ -52,5 +56,5 @@ export function useAgendaFlow(space: Space) {
         return update(previous => ({ ...previous, deadlines: previous.deadlines.filter(item => item.id !== form.deadline.id) }));
     }
   }
-  return { ...agenda, tasks, deadlines, completions, focus, actions, form, setForm, submit };
+  return { ...agenda, tasks, deadlines, completions, focus, actions, place, form, setForm, submit };
 }

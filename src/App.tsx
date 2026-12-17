@@ -17,6 +17,7 @@ import { changeProject, chooseProject, newProject, type Project } from './projec
 import { AgendaDialog } from './agenda/AgendaDialog';
 import { DayView, type DayTab } from './agenda/DayView';
 import { useAgendaFlow } from './agenda/useAgendaFlow';
+import { useWorkLog } from './worklog/useWorkLog';
 import { useProjects } from './projects/useProjects';
 import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
@@ -42,6 +43,7 @@ export default function App() {
   const projectName = (id: string) => projects.state.projects.find(project => project.id === id)?.name ?? 'No project';
   const { state } = projects;
   const visible = state.projects.filter(project => project.space === space);
+  const workLog = useWorkLog(space, agenda.today, visible);
   const selected = chooseProject(state, space, visible);
   const active = visible.find(project => project.id === projectId);
 
@@ -127,14 +129,17 @@ export default function App() {
 
   return <div id="app">
     <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} onCapture={() => setCaptureOpen(true)} />
-    {(projects.error || agenda.error || capture.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error}</div>}
+    {(projects.error || agenda.error || capture.error || workLog.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error || workLog.error}</div>}
     <main id="view" key={page}>
       {page === 'home' ? <HomeView space={space} onNavigate={navigate} projects={visible}
         resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })}
         focus={agenda.focus} deadlines={agenda.deadlines} today={agenda.today} taskActions={agenda.actions}
         onAgendaForm={agenda.setForm} projectName={projectName} onLog={() => { navigate('day'); setDayTab('log'); }} />
         : page === 'day' ? <DayView key={space} today={agenda.today} tasks={agenda.tasks} focus={agenda.focus} completions={agenda.completions}
-          tab={dayTab} onTab={setDayTab} onForm={agenda.setForm} actions={agenda.actions} projectName={projectName} />
+          tab={dayTab} onTab={setDayTab} onForm={agenda.setForm} actions={agenda.actions} projectName={projectName}
+          deadlines={agenda.deadlines} projects={visible} projectActivity={state.history} workLog={workLog}
+          onProject={openProject} onPlacement={agenda.place}
+          onNextAction={(id, value) => projects.update(previous => changeProject(previous, id, { next: value }))} />
         : page === 'projects' ? <ProjectsView projects={visible} active={active} history={state.history}
           resume={renderResume} tasks={agenda.tasks} today={agenda.today} taskActions={agenda.actions}
           onAddTask={id => agenda.setForm({ kind: 'addTask', projectId: id })} notes={capture.notes} onAddNote={addNote} onNote={openNote} onOpen={openProject} onBack={() => setProjectId(undefined)} onForm={setForm}

@@ -1,8 +1,9 @@
+import { workspaceKeys } from '../storage/keys';
 import { useEffect, useState } from 'react';
 import { useLocalRecord } from '../storage/useLocalRecord';
 import { createAgenda, localDay, type AgendaState } from './model';
 
-const key = 'my-workspace.agenda.v1';
+const key = workspaceKeys.agenda;
 const errorMessage = 'Your agenda could not be saved. Existing data has not been overwritten.';
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isText = (value: unknown): value is string => typeof value === 'string';

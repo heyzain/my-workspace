@@ -188,3 +188,11 @@ label{display:block;font-weight:600;font-size:12px;color:var(--mut);margin-botto
 .quick-icon { margin: 0; }
 .stack-icon { background: var(--acc); color: #1C1A17; }
 .stack-launch { height: 38px; }
+
+/* Appearance controls and palette selection. */
+.settings-panel { padding-bottom: 16px; }
+.accent-options, .data-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.theme-options { width: fit-content; margin: 14px 0; }
+.data-count { font-size: 12.5px; }
+#pr .selected-result { background: var(--tint); outline: 1px solid var(--line); }
+.undo-data { color: #9A3412; margin-left: 10px; }

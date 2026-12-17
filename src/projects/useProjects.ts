@@ -1,3 +1,4 @@
+import { workspaceKeys } from '../storage/keys';
 import { useLocalRecord } from '../storage/useLocalRecord';
 import { addEntry, changeProject, createInitialState, type Project } from './model';
 import { decodeProjects } from './repository';
@@ -5,7 +6,7 @@ import { decodeProjects } from './repository';
 const unavailable = 'Changes could not be saved to this device. Existing saved data has not been overwritten.';
 
 export function useProjects() {
-  const { state, update, error } = useLocalRecord({ key: 'my-workspace.projects.v1',
+  const { state, update, error } = useLocalRecord({ key: workspaceKeys.projects,
     seed: createInitialState, decode: decodeProjects, errorMessage: unavailable });
 
   function start(project: Project) {

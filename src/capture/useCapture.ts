@@ -1,3 +1,4 @@
+import { workspaceKeys } from '../storage/keys';
 import { useState } from 'react';
 import type { Space } from '../shell/navigation';
 import { useLocalRecord } from '../storage/useLocalRecord';
@@ -5,7 +6,7 @@ import { decodeCapture, seedCapture, types, type Capture, type Note } from './mo
 
 export function useCapture(space: Space) {
   const data = useLocalRecord({
-    key: 'my-workspace.capture.v1', seed: seedCapture, decode: decodeCapture,
+    key: workspaceKeys.capture, seed: seedCapture, decode: decodeCapture,
     errorMessage: 'Your captures or notes could not be saved. Existing data has not been overwritten.',
   });
   const [selectedId, setSelectedId] = useState<string>();
@@ -44,5 +45,5 @@ export function useCapture(space: Space) {
     return data.update(previous => ({ ...previous, notes: previous.notes.filter(item => item.id !== note.id) }));
   }
 
-  return { inbox, notes, selected, select: setSelectedId, capture, dismiss, toNote, addNote, edit, removeNote, error: data.error };
+  return { allNotes: data.state.notes, inbox, notes, selected, select: setSelectedId, capture, dismiss, toNote, addNote, edit, removeNote, error: data.error };
 }

@@ -1,3 +1,4 @@
+import { workspaceKeys } from '../storage/keys';
 import { useState } from 'react';
 import { useLocalRecord } from '../storage/useLocalRecord';
 import type { FormValues } from '../ui/FormDialog';
@@ -7,7 +8,7 @@ export type QuickForm = { kind: 'addShortcut' | 'addStack' } | { kind: 'editShor
   | { kind: 'deleteStack'; stack: Stack };
 
 export function useQuickAccess() {
-  const data = useLocalRecord({ key: 'my-workspace.quick.v1', seed: seedQuick, decode: decodeQuick,
+  const data = useLocalRecord({ key: workspaceKeys.quick, seed: seedQuick, decode: decodeQuick,
     errorMessage: 'Your shortcuts could not be saved. Existing data has not been overwritten.' });
   const [form, setForm] = useState<QuickForm | null>(null);
 

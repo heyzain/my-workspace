@@ -1,15 +1,14 @@
 import { useLayoutEffect, useState } from 'react';
 import { Dock } from './shell/Dock';
 import { TitleBar } from './shell/TitleBar';
-import { NavigationDialog } from './shell/NavigationDialog';
+import { NavigationDialog, type SearchResult } from './shell/NavigationDialog';
 import { HomeView } from './home/HomeView';
-import { PageHeading } from './ui/PageHeading';
 import { FormDialog, type FormValues } from './ui/FormDialog';
 import { InboxView } from './capture/InboxView';
 import { NotesView } from './capture/NotesView';
 import { useCapture } from './capture/useCapture';
 import { types as captureTypes, type Capture, type Note } from './capture/model';
-import { pages, type Page, type Space } from './shell/navigation';
+import { pageOrder, pages, type Page, type Space } from './shell/navigation';
 import { ProjectsView } from './projects/ProjectsView';
 import { ProjectDialog, type ProjectForm } from './projects/ProjectDialog';
 import { ResumeCard } from './projects/ResumeCard';
@@ -22,6 +21,9 @@ import { QuickAccessView } from './quick/QuickAccessView';
 import { QuickDialog } from './quick/QuickDialog';
 import { useQuickAccess } from './quick/useQuickAccess';
 import type { Shortcut } from './quick/model';
+import { SettingsView } from './settings/SettingsView';
+import { useAppearance } from './settings/appearance';
+import { replaceWorkspace, undoExpiry, undoWorkspace, type DataAction } from './settings/workspaceData';
 import { useProjects } from './projects/useProjects';
 import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
@@ -41,6 +43,9 @@ export default function App() {
   const agenda = useAgendaFlow(space);
   const capture = useCapture(space);
   const quick = useQuickAccess();
+  const appearance = useAppearance();
+  const [dataAction, setDataAction] = useState<DataAction>();
+  const [undoUntil, setUndoUntil] = useState(undoExpiry);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [deleteNote, setDeleteNote] = useState<Note>();
   const [notice, setNotice] = useState('');
@@ -65,7 +70,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (form || agenda.form || captureOpen || deleteNote || searchOpen || quick.form) return;
+      if (form || agenda.form || captureOpen || deleteNote || searchOpen || quick.form || dataAction) return;
       if (event.altKey && event.code === 'KeyN') {
         event.preventDefault();
         setCaptureOpen(true);
@@ -77,13 +82,33 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [form, agenda.form, captureOpen, deleteNote, searchOpen, quick.form]);
+  }, [form, agenda.form, captureOpen, deleteNote, searchOpen, quick.form, dataAction]);
 
   useLayoutEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 2600);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useLayoutEffect(() => {
+    if (!undoUntil) return;
+    const timer = window.setTimeout(() => setUndoUntil(0), Math.max(0, undoUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [undoUntil]);
+
+  function applyDataAction() {
+    if (!dataAction || !replaceWorkspace(dataAction)) {
+      setNotice('Workspace data could not be changed.');
+      return false;
+    }
+    window.location.reload();
+    return true;
+  }
+
+  function undoDataAction() {
+    if (undoWorkspace()) window.location.reload();
+    else { setUndoUntil(0); setNotice('Unable to undo without replacing newer data.'); }
+  }
 
   function makeTask(item: Capture) {
     const id = 'capture-' + item.id;
@@ -140,9 +165,25 @@ export default function App() {
     return projects.update(previous => changeProject(previous, project.id, values));
   }
 
+  const results: SearchResult[] = [
+    ...pageOrder.map(id => ({ id: 'nav-' + id, label: 'Go to ' + pages[id].label, category: 'Navigate', run: () => navigate(id) })),
+    { id: 'capture', label: 'Quick Capture', category: 'Action', run: () => setCaptureOpen(true) },
+    { id: 'new-project', label: 'New project', category: 'Action', run: () => setForm({ kind: 'new' }) },
+    { id: 'new-task', label: 'New task', category: 'Action', run: () => agenda.setForm({ kind: 'addTask' }) },
+    { id: 'new-shortcut', label: 'Add shortcut', category: 'Action', run: () => quick.setForm({ kind: 'addShortcut' }) },
+    { id: 'clear', label: 'Clear all data', category: 'Action', run: () => setDataAction('clear') },
+    { id: 'reset', label: 'Reset demo data', category: 'Action', run: () => setDataAction('reset') },
+    ...state.projects.map(item => ({ id: 'project-' + item.id, label: item.name, category: 'Project',
+      run: () => { setSpace(item.space); openProject(item.id); } })),
+    ...agenda.state.tasks.map(item => ({ id: 'task-' + item.id, label: item.title, category: 'Task',
+      run: () => { setSpace(item.space); navigate('day'); } })),
+    ...capture.allNotes.map(item => ({ id: 'note-' + item.id, label: item.title || 'Untitled note', category: 'Note',
+      run: () => { setSpace(item.space); openNote(item.id); } })),
+  ];
+
   return <div id="app">
     <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} onCapture={() => setCaptureOpen(true)} />
-    {(projects.error || agenda.error || capture.error || workLog.error || quick.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error || workLog.error || quick.error}</div>}
+    {(projects.error || agenda.error || capture.error || workLog.error || quick.error || appearance.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error || workLog.error || quick.error || appearance.error}</div>}
     <main id="view" key={page}>
       {page === 'home' ? <HomeView space={space} onNavigate={navigate} projects={visible}
         resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })}
@@ -165,13 +206,17 @@ export default function App() {
           onNew={() => addNote()} onSelect={capture.select} onEdit={capture.edit} onDelete={setDeleteNote} />
         : page === 'quick' ? <QuickAccessView shortcuts={quick.state.shortcuts} stacks={quick.state.stacks} projects={state.projects}
           onForm={quick.setForm} onPin={quick.pin} onToggle={quick.toggle} onPreview={preview} />
-        : <section className="pg col"><PageHeading title={pages[page].label} />
-          <div className="empty">{pages[page].summary}</div></section>}
+        : <SettingsView appearance={appearance} onData={setDataAction} counts={[
+          ['projects', state.projects.length], ['tasks', agenda.state.tasks.length], ['notes', capture.allNotes.length],
+          ['log entries', workLog.allEntries.length + agenda.state.completions.length + state.history.length],
+          ['shortcuts', quick.state.shortcuts.length],
+        ]} />}
     </main>
     <div className="fade" aria-hidden="true" />
     <Dock page={page} onNavigate={navigate} inboxCount={capture.inbox.length} shortcuts={quick.state.shortcuts}
       onPreview={preview} onAdd={() => quick.setForm({ kind: 'addShortcut' })} />
-    {notice && <div id="toast" role="status">{notice}</div>}
+    {notice ? <div id="toast" role="status">{notice}</div> : undoUntil > 0 &&
+      <div id="toast" role="status">Workspace data updated. <button className="lnk undo-data" type="button" onClick={undoDataAction}>Undo</button></div>}
     {captureOpen && <FormDialog title="Quick Capture" submitLabel="Capture"
       fields={[{ name: 'text', label: 'What\u2019s on your mind?', type: 'multiline', required: true },
         { name: 'kind', label: 'Type', options: captureTypes, value: 'idea' }]}
@@ -180,7 +225,13 @@ export default function App() {
       onCancel={() => setDeleteNote(undefined)} onSubmit={() => capture.removeNote(deleteNote)}>
       <p className="mut">Remove {deleteNote.title || 'this untitled note'}?</p>
     </FormDialog>}
-    {searchOpen && <NavigationDialog onClose={() => setSearchOpen(false)} onNavigate={navigate} />}
+    {searchOpen && <NavigationDialog onClose={() => setSearchOpen(false)} results={results} />}
+    {dataAction && <FormDialog title={dataAction === 'clear' ? 'Clear all data?' : 'Reset demo data?'}
+      submitLabel={dataAction === 'clear' ? 'Clear all data' : 'Reset demo'}
+      onCancel={() => setDataAction(undefined)} onSubmit={applyDataAction}>
+      <p className="mut">{dataAction === 'clear' ? 'Remove projects, tasks, notes, logs and shortcuts from this workspace.'
+        : 'Replace the current workspace with the original demo content.'} Your appearance settings stay the same.</p>
+    </FormDialog>}
     {quick.form && <QuickDialog form={quick.form} projects={state.projects} onCancel={() => quick.setForm(null)} onSubmit={quick.submit} />}
     {agenda.form && <AgendaDialog form={agenda.form} projects={visible} today={agenda.today} onCancel={() => agenda.setForm(null)} onSubmit={agenda.submit} />}
     {form && <ProjectDialog form={form} onCancel={() => setForm(null)} onSubmit={submit} />}

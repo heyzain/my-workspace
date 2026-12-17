@@ -1,3 +1,4 @@
+import { workspaceKeys } from '../storage/keys';
 import type { Space } from '../shell/navigation';
 import type { Project } from '../projects/model';
 import { useLocalRecord } from '../storage/useLocalRecord';
@@ -23,7 +24,7 @@ function decode(value: unknown): State | undefined {
 
 export function useWorkLog(space: Space, today: string, projects: readonly Project[]) {
   const data = useLocalRecord<State>({
-    key: 'my-workspace.worklog.v1', seed: () => ({ entries: [], reviews: [] }), decode,
+    key: workspaceKeys.worklog, seed: () => ({ entries: [], reviews: [] }), decode,
     errorMessage: 'Your Work Log could not be saved. Existing data has not been overwritten.',
   });
   const entries = data.state.entries.filter(entry => entry.space === space);
@@ -54,7 +55,7 @@ export function useWorkLog(space: Space, today: string, projects: readonly Proje
     });
   }
 
-  return { entries, reviews, add, remove, changeReview, error: data.error };
+  return { allEntries: data.state.entries, entries, reviews, add, remove, changeReview, error: data.error };
 }
 
 export type WorkLogFlow = ReturnType<typeof useWorkLog>;

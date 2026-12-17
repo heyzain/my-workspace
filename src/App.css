@@ -149,3 +149,18 @@ label{display:block;font-weight:600;font-size:12px;color:var(--mut);margin-botto
   .seg button { padding: 0 8px; }
   .wc button { width: 30px; }
 }
+
+/* Shared dialog and Projects layouts. */
+.form-dialog { border: 0; background: transparent; color: var(--ink); padding: 16px; }
+.form-dialog::backdrop { background: rgba(10,8,6,.45); }
+.form-dialog .card { width: min(440px, calc(100vw - 48px)); }
+.resume-buttons { display: flex; gap: 8px; }
+.resume-buttons .pri { flex: 1; }
+.resume-timer { color: #BDB5A6; font-size: 12px; }
+.session-clock { display: block; font-size: 26px; color: #F4EFE6; }
+.all-projects { margin-bottom: 14px; }
+.project-card { text-align: left; }
+.project-card > b { font-size: 17px; }
+.project-resources .sm { margin: 0 6px 0 0; }
+.project-edit-context { margin: 8px 0; }
+.workspace-error { padding: 8px 20px; color: var(--acct); background: var(--surf); }

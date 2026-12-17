@@ -1,29 +1,11 @@
 import { Archive, ArrowRight, Pencil, Plus, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { Project } from '../projects/model';
 import { demo } from './demo';
 import { PageHeading } from '../ui/PageHeading';
 import type { Page, Space } from '../shell/navigation';
 
-type Project = typeof demo.work.projects[number];
 type Task = typeof demo.work.tasks[number];
-
-function ResumeCard({ project }: { project: Project }) {
-  return <div className="hero">
-    <div>
-      <div className="resume-label"><span className="cap2">Continue working</span>
-        <span className="chip" style={{ backgroundColor: project.color }}>{project.name}</span></div>
-      <h2 className="ser resume-title">{project.task}</h2>
-      <div className="th">
-        <div className="tr"><i className="previous-dot" /><div><span className="sm">Last progress</span>{project.last}</div></div>
-        <div className="tr"><i className="next-dot" /><div><span className="sm next-label">Next action</span>
-          <strong className="next-text">{project.next}</strong></div></div>
-      </div>
-    </div>
-    <div className="resume-actions">
-      <div className="sbox"><span className="sm">Reopens with</span>{project.resources.join(' · ') || 'Nothing saved yet'}</div>
-      <button className="pri resume-button" type="button" disabled>Resume Work <ArrowRight className="ic" /></button>
-    </div>
-  </div>;
-}
 
 function FocusRow({ task }: { task: Task }) {
   return <div className="row">
@@ -38,8 +20,13 @@ function FocusRow({ task }: { task: Task }) {
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
-export function HomeView({ space, onNavigate }: { space: Space; onNavigate: (page: Page) => void }) {
-  const { projects, tasks, deadlines, recent } = demo[space];
+interface Props {
+  space: Space; onNavigate: (page: Page) => void; projects: readonly Project[]; resume?: ReactNode;
+  onOpen: (id: string) => void; onNew: () => void;
+}
+
+export function HomeView({ space, onNavigate, projects, resume, onOpen, onNew }: Props) {
+  const { tasks, deadlines, recent } = demo[space];
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
@@ -47,7 +34,7 @@ export function HomeView({ space, onNavigate }: { space: Space; onNavigate: (pag
     <PageHeading title={greeting} subtitle={dateFormat.format(now) + ' · Pick up where you left off.'} />
     <div className="split">
       <section>
-        {projects[0] && <ResumeCard project={projects[0]} />}
+        {resume ?? <div className="empty">Start here: create your first project. <button type="button" className="pri" onClick={onNew}>Create a project</button></div>}
         <section className="focus" aria-label="Today’s Focus">
           <div className="ph"><h3 className="ser h3">Today’s Focus</h3><span className="mut">{tasks.length} to do</span>
             <div className="r">
@@ -62,9 +49,9 @@ export function HomeView({ space, onNavigate }: { space: Space; onNavigate: (pag
       </section>
       <aside>
         <div className="ph"><h3 className="ser h3">Active projects</h3><div className="r">
-          <button className="lnk" type="button" aria-label="New project" disabled><Plus className="ic" /></button>
+          <button className="lnk" type="button" aria-label="New project" onClick={onNew}><Plus className="ic" /></button>
         </div></div>
-        {projects.map(project => <button type="button" className="pj" key={project.name} onClick={() => onNavigate('projects')}>
+        {projects.map(project => <button type="button" className="pj" key={project.id} onClick={() => onOpen(project.id)}>
           <span className="mono" style={{ backgroundColor: project.color }}>{project.name[0]}</span>
           <span><b className="project-name">{project.name}</b><br /><span className="mut project-description">{project.detail}</span></span>
         </button>)}

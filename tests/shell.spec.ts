@@ -26,6 +26,7 @@ test('window controls remain reachable at a narrow desktop width', async ({ page
 
 test('keyboard search navigates and closes the modal', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const search = page.getByRole('searchbox').or(page.getByRole('textbox', { name: 'Search pages' }));
   await expect(search).toBeFocused();

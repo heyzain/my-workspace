@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]
 pub struct InstalledApp {
-    id: String,
+    pub(crate) id: String,
     name: String,
 }
 
@@ -98,16 +98,26 @@ mod platform {
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn catalog() -> Result<Vec<InstalledApp>, String> {
+    platform::list()
+}
+
 #[tauri::command]
-pub async fn list_installed_apps() -> Result<Vec<InstalledApp>, String> {
+pub async fn list_installed_apps(
+    icons: tauri::State<'_, crate::installed_icons::IconCatalog>,
+) -> Result<Vec<InstalledApp>, String> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(platform::list)
+        let apps = tauri::async_runtime::spawn_blocking(catalog)
             .await
-            .map_err(|_| "The Windows app catalog did not respond.".to_string())?
+            .map_err(|_| "The Windows app catalog did not respond.".to_string())??;
+        icons.remember(&apps);
+        Ok(apps)
     }
     #[cfg(not(windows))]
     {
+        let _ = icons;
         Err("The installed app picker is available on Windows.".into())
     }
 }

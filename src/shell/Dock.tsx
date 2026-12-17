@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { pages, type Page } from './navigation';
 import { maxDockPins } from '../quick/useQuickAccess';
+import { InstalledAppIcon } from '../quick/InstalledAppIcon';
 import type { Shortcut } from '../quick/model';
 import { dockColor, shortcutIcon } from '../quick/visuals';
 
@@ -24,7 +25,7 @@ export function Dock({ page, onNavigate, inboxCount, shortcuts, onLaunch, onAdd 
       {shortcuts.filter(item => item.pinned).slice(0, maxDockPins).map(item => {
         const Icon = shortcutIcon(item);
         return <button type="button" className="tile" key={item.id} style={{ color: dockColor(shortcuts.indexOf(item)) }}
-          data-tip={item.name} aria-label={'Launch ' + item.name} onClick={() => onLaunch(item)}><Icon className="ic" aria-hidden="true" /></button>;
+          data-tip={item.name} aria-label={'Launch ' + item.name} onClick={() => onLaunch(item)}><InstalledAppIcon id={item.nativeAppId} fallback={<Icon className="ic" aria-hidden="true" />} /></button>;
       })}
       <button type="button" className="tile add-shortcut" aria-label="Add shortcut" onClick={onAdd}><Plus className="ic" /></button>
     </div>

@@ -1,4 +1,5 @@
 import { AppWindow, Check, Layers, Pencil, Plus, Star, X } from 'lucide-react';
+import { InstalledAppIcon } from './InstalledAppIcon';
 import { PageHeading } from '../ui/PageHeading';
 import type { Project } from '../projects/model';
 import { kinds, type Shortcut, type Stack } from './model';
@@ -23,7 +24,9 @@ export function QuickAccessView({ shortcuts, stacks, projects, onForm, onPin, on
         const Icon = shortcutIcon(item);
         const project = projectName(item.projectId);
         return <div key={item.id} className="card2 sc">
-          <span className="tile quick-icon" style={{ backgroundColor: cardColor(index) }}><Icon className="ic" /></span>
+          <span className="tile quick-icon" style={{ backgroundColor: cardColor(index) }}>
+            <InstalledAppIcon id={item.nativeAppId} fallback={<Icon className="ic" />} />
+          </span>
           <button type="button" className="sct" onClick={() => onLaunch(item)}>
             <b>{item.name}</b><small>{item.nativeAppId ? 'Installed Windows app' : kinds.find(([kind]) => kind === item.kind)?.[1] + ' \u00b7 ' + item.target}</small>
             {project && <span className="ap">@{project}</span>}

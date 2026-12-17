@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppWindow, Check, RefreshCw, Search } from 'lucide-react';
+import { InstalledAppIcon } from './InstalledAppIcon';
 import { listInstalledApps, type InstalledApp } from './installedApps';
 
 interface Props {
@@ -52,18 +53,18 @@ export function InstalledAppPicker({ existing, canPin, onAdd, onClose }: Props) 
       <p className="mut">Choose an app from your Windows app list.</p>
       <div className="installed-picker-search">
         <Search className="ic" aria-hidden="true" />
-        <input aria-label="Search installed apps" placeholder="Search apps…" value={query}
+        <input aria-label="Search installed apps" placeholder="Search apps." value={query}
           onChange={event => setQuery(event.target.value)} />
         <button className="xb" type="button" aria-label="Refresh installed apps" disabled={loading} onClick={refresh}>
           <RefreshCw className="ic" />
         </button>
       </div>
       <div className="installed-picker-list" role="group" aria-label="Installed app results" aria-busy={loading}>
-        {loading ? <p className="mut">Loading Windows apps…</p> : error ? <p role="alert">{error}</p> :
+        {loading ? <p className="mut">Loading Windows apps.</p> : error ? <p role="alert">{error}</p> :
           results.length ? results.map(item => <button type="button" key={item.id}
             className={selected === item.id ? 'installed-option on' : 'installed-option'} disabled={existing.has(item.id)}
             aria-pressed={selected === item.id} aria-label={item.name} onClick={() => setSelected(item.id)}>
-            <AppWindow className="ic" /><span>{item.name}</span>
+            <InstalledAppIcon id={item.id} fallback={<AppWindow className="ic" />} /><span>{item.name}</span>
             {existing.has(item.id) ? <small className="mut">Added</small> : selected === item.id && <Check className="ic" />}
           </button>) : <p className="mut">No matching installed apps.</p>}
       </div>

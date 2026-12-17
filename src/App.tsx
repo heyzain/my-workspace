@@ -18,6 +18,10 @@ import { AgendaDialog } from './agenda/AgendaDialog';
 import { DayView, type DayTab } from './agenda/DayView';
 import { useAgendaFlow } from './agenda/useAgendaFlow';
 import { useWorkLog } from './worklog/useWorkLog';
+import { QuickAccessView } from './quick/QuickAccessView';
+import { QuickDialog } from './quick/QuickDialog';
+import { useQuickAccess } from './quick/useQuickAccess';
+import type { Shortcut } from './quick/model';
 import { useProjects } from './projects/useProjects';
 import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-500.css';
@@ -36,6 +40,7 @@ export default function App() {
   const projects = useProjects();
   const agenda = useAgendaFlow(space);
   const capture = useCapture(space);
+  const quick = useQuickAccess();
   const [captureOpen, setCaptureOpen] = useState(false);
   const [deleteNote, setDeleteNote] = useState<Note>();
   const [notice, setNotice] = useState('');
@@ -60,7 +65,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (form || agenda.form || captureOpen || deleteNote || searchOpen) return;
+      if (form || agenda.form || captureOpen || deleteNote || searchOpen || quick.form) return;
       if (event.altKey && event.code === 'KeyN') {
         event.preventDefault();
         setCaptureOpen(true);
@@ -72,7 +77,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [form, agenda.form, captureOpen, deleteNote, searchOpen]);
+  }, [form, agenda.form, captureOpen, deleteNote, searchOpen, quick.form]);
 
   useLayoutEffect(() => {
     if (!notice) return;
@@ -96,8 +101,16 @@ export default function App() {
     return saved;
   }
 
+  function preview(items: readonly Shortcut[]) {
+    setNotice(items.length ? 'Preview only: ' + items.map(item => item.name).join(', ') : 'This stack is empty.');
+  }
+
   function renderResume(project: Project) {
-    return <ResumeCard project={project} session={state.session} onStart={() => projects.start(project)}
+    const stack = quick.state.stacks.find(item => item.projectId === project.id);
+    const shortcuts = stack ? stack.members.flatMap(id => quick.state.shortcuts.find(item => item.id === id)?.name ?? [])
+      : quick.state.shortcuts.filter(item => item.projectId === project.id).map(item => item.name);
+    const resources = [...new Set([...shortcuts, ...project.resources])];
+    return <ResumeCard project={{ ...project, resources }} session={state.session} onStart={() => projects.start(project)}
       onCheckpoint={() => setForm({ kind: 'checkpoint', project })} onStop={() => setForm({ kind: 'stop', project })}
       onTimer={projects.toggleTimer} />;
   }
@@ -129,7 +142,7 @@ export default function App() {
 
   return <div id="app">
     <TitleBar space={space} onSpaceChange={next => { setSpace(next); setProjectId(undefined); }} onSearch={() => setSearchOpen(true)} onCapture={() => setCaptureOpen(true)} />
-    {(projects.error || agenda.error || capture.error || workLog.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error || workLog.error}</div>}
+    {(projects.error || agenda.error || capture.error || workLog.error || quick.error) && <div className="workspace-error" role="alert">{projects.error || agenda.error || capture.error || workLog.error || quick.error}</div>}
     <main id="view" key={page}>
       {page === 'home' ? <HomeView space={space} onNavigate={navigate} projects={visible}
         resume={selected ? renderResume(selected) : undefined} onOpen={openProject} onNew={() => setForm({ kind: 'new' })}
@@ -150,11 +163,14 @@ export default function App() {
           onDismiss={item => { if (capture.dismiss(item)) setNotice('Inbox item dismissed'); }} />
         : page === 'notes' ? <NotesView notes={capture.notes} selected={capture.selected} projects={visible}
           onNew={() => addNote()} onSelect={capture.select} onEdit={capture.edit} onDelete={setDeleteNote} />
+        : page === 'quick' ? <QuickAccessView shortcuts={quick.state.shortcuts} stacks={quick.state.stacks} projects={state.projects}
+          onForm={quick.setForm} onPin={quick.pin} onToggle={quick.toggle} onPreview={preview} />
         : <section className="pg col"><PageHeading title={pages[page].label} />
           <div className="empty">{pages[page].summary}</div></section>}
     </main>
     <div className="fade" aria-hidden="true" />
-    <Dock page={page} onNavigate={navigate} inboxCount={capture.inbox.length} />
+    <Dock page={page} onNavigate={navigate} inboxCount={capture.inbox.length} shortcuts={quick.state.shortcuts}
+      onPreview={preview} onAdd={() => quick.setForm({ kind: 'addShortcut' })} />
     {notice && <div id="toast" role="status">{notice}</div>}
     {captureOpen && <FormDialog title="Quick Capture" submitLabel="Capture"
       fields={[{ name: 'text', label: 'What\u2019s on your mind?', type: 'multiline', required: true },
@@ -165,6 +181,7 @@ export default function App() {
       <p className="mut">Remove {deleteNote.title || 'this untitled note'}?</p>
     </FormDialog>}
     {searchOpen && <NavigationDialog onClose={() => setSearchOpen(false)} onNavigate={navigate} />}
+    {quick.form && <QuickDialog form={quick.form} projects={state.projects} onCancel={() => quick.setForm(null)} onSubmit={quick.submit} />}
     {agenda.form && <AgendaDialog form={agenda.form} projects={visible} today={agenda.today} onCancel={() => agenda.setForm(null)} onSubmit={agenda.submit} />}
     {form && <ProjectDialog form={form} onCancel={() => setForm(null)} onSubmit={submit} />}
   </div>;

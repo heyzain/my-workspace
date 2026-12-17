@@ -183,3 +183,8 @@ label{display:block;font-weight:600;font-size:12px;color:var(--mut);margin-botto
 .end-day-steps button { min-width: 88px; }
 .end-day-steps button b { font-size: 15px; }
 .reflection-panel { padding-bottom: 18px; }
+
+/* Quick Access shares the same shortcut records as the dock. */
+.quick-icon { margin: 0; }
+.stack-icon { background: var(--acc); color: #1C1A17; }
+.stack-launch { height: 38px; }

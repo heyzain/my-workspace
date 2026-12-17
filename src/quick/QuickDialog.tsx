@@ -15,8 +15,10 @@ export function QuickDialog({ form, projects, onCancel, onSubmit }: {
     const item = form.kind === 'editShortcut' ? form.shortcut : undefined;
     return <FormDialog title={item ? 'Edit shortcut' : 'Add shortcut'} submitLabel={item ? 'Save shortcut' : 'Add shortcut'} fields={[
       { name: 'name', label: 'Name', required: true, value: item?.name },
-      { name: 'kind', label: 'Type', options: kinds, value: item?.kind ?? 'app' },
-      { name: 'target', label: 'Path, URL or command', required: true, value: item?.target },
+      ...(!item?.nativeAppId ? [
+        { name: 'kind', label: 'Type', options: kinds, value: item?.kind ?? 'app' },
+        { name: 'target', label: 'Path, URL or command', required: true, value: item?.target },
+      ] : []),
       { name: 'projectId', label: 'Project', options, value: item?.projectId },
       { name: 'pin', label: 'Pin to dock', options: [['yes', 'Yes'], ['no', 'No']], value: !item || item.pinned ? 'yes' : 'no' },
     ]} onCancel={onCancel} onSubmit={onSubmit} />;

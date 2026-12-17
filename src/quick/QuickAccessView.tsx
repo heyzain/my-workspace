@@ -1,4 +1,4 @@
-import { Check, Layers, Pencil, Plus, Star, X } from 'lucide-react';
+import { AppWindow, Check, Layers, Pencil, Plus, Star, X } from 'lucide-react';
 import { PageHeading } from '../ui/PageHeading';
 import type { Project } from '../projects/model';
 import { kinds, type Shortcut, type Stack } from './model';
@@ -8,22 +8,24 @@ import type { QuickForm } from './useQuickAccess';
 interface Props {
   shortcuts: readonly Shortcut[]; stacks: readonly Stack[]; projects: readonly Project[];
   onForm: (form: QuickForm) => void; onPin: (item: Shortcut) => void;
+  onInstalled: () => void; onLaunch: (item: Shortcut) => void;
   onToggle: (stack: Stack, id: string) => void; onPreview: (items: readonly Shortcut[]) => void;
 }
 
-export function QuickAccessView({ shortcuts, stacks, projects, onForm, onPin, onToggle, onPreview }: Props) {
+export function QuickAccessView({ shortcuts, stacks, projects, onForm, onPin, onToggle, onPreview, onInstalled, onLaunch }: Props) {
   const projectName = (id: string) => projects.find(project => project.id === id)?.name;
   return <div className="pg col">
     <PageHeading title="Quick Access" subtitle="Add anything: apps, websites, folders, repos, localhost, commands. Pin favourites to the dock."
-      actions={<button type="button" className="pri" onClick={() => onForm({ kind: 'addShortcut' })}><Plus className="ic" />Add shortcut</button>} />
+      actions={<><button type="button" className="ghost" onClick={onInstalled}><AppWindow className="ic" />Add installed app</button>
+        <button type="button" className="pri" onClick={() => onForm({ kind: 'addShortcut' })}><Plus className="ic" />Add shortcut</button></>} />
     <div className="grid qg">
       {shortcuts.map((item, index) => {
         const Icon = shortcutIcon(item);
         const project = projectName(item.projectId);
         return <div key={item.id} className="card2 sc">
           <span className="tile quick-icon" style={{ backgroundColor: cardColor(index) }}><Icon className="ic" /></span>
-          <button type="button" className="sct" onClick={() => onPreview([item])}>
-            <b>{item.name}</b><small>{kinds.find(([kind]) => kind === item.kind)?.[1]} \u00b7 {item.target}</small>
+          <button type="button" className="sct" onClick={() => onLaunch(item)}>
+            <b>{item.name}</b><small>{item.nativeAppId ? 'Installed Windows app' : kinds.find(([kind]) => kind === item.kind)?.[1] + ' \u00b7 ' + item.target}</small>
             {project && <span className="ap">@{project}</span>}
           </button>
           <div className="acts">

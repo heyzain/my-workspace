@@ -19,7 +19,9 @@ import { useAgendaFlow } from './agenda/useAgendaFlow';
 import { useWorkLog } from './worklog/useWorkLog';
 import { QuickAccessView } from './quick/QuickAccessView';
 import { QuickDialog } from './quick/QuickDialog';
-import { useQuickAccess } from './quick/useQuickAccess';
+import { InstalledAppPicker } from './quick/InstalledAppPicker';
+import { launchInstalledApp } from './quick/installedApps';
+import { maxDockPins, useQuickAccess } from './quick/useQuickAccess';
 import type { Shortcut } from './quick/model';
 import { SettingsView } from './settings/SettingsView';
 import { useAppearance } from './settings/appearance';
@@ -43,6 +45,7 @@ export default function App() {
   const agenda = useAgendaFlow(space);
   const capture = useCapture(space);
   const quick = useQuickAccess();
+  const [installedOpen, setInstalledOpen] = useState(false);
   const appearance = useAppearance();
   const [dataAction, setDataAction] = useState<DataAction>();
   const [undoUntil, setUndoUntil] = useState(undoExpiry);
@@ -70,7 +73,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (form || agenda.form || captureOpen || deleteNote || searchOpen || quick.form || dataAction) return;
+      if (form || agenda.form || captureOpen || deleteNote || searchOpen || quick.form || dataAction || installedOpen) return;
       if (event.altKey && event.code === 'KeyN') {
         event.preventDefault();
         setCaptureOpen(true);
@@ -82,7 +85,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [form, agenda.form, captureOpen, deleteNote, searchOpen, quick.form, dataAction]);
+  }, [form, agenda.form, captureOpen, deleteNote, searchOpen, quick.form, dataAction, installedOpen]);
 
   useLayoutEffect(() => {
     if (!notice) return;
@@ -130,6 +133,19 @@ export default function App() {
     setNotice(items.length ? 'Preview only: ' + items.map(item => item.name).join(', ') : 'This stack is empty.');
   }
 
+  async function launchShortcut(item: Shortcut) {
+    if (item.kind !== 'app' || !item.nativeAppId) {
+      preview([item]);
+      return;
+    }
+    try {
+      await launchInstalledApp(item.nativeAppId);
+      setNotice('Launch requested: ' + item.name);
+    } catch (reason) {
+      setNotice(typeof reason === 'string' ? reason : 'Windows could not launch ' + item.name + '.');
+    }
+  }
+
   function renderResume(project: Project) {
     const stack = quick.state.stacks.find(item => item.projectId === project.id);
     const shortcuts = stack ? stack.members.flatMap(id => quick.state.shortcuts.find(item => item.id === id)?.name ?? [])
@@ -171,6 +187,7 @@ export default function App() {
     { id: 'new-project', label: 'New project', category: 'Action', run: () => setForm({ kind: 'new' }) },
     { id: 'new-task', label: 'New task', category: 'Action', run: () => agenda.setForm({ kind: 'addTask' }) },
     { id: 'new-shortcut', label: 'Add shortcut', category: 'Action', run: () => quick.setForm({ kind: 'addShortcut' }) },
+    { id: 'add-installed-app', label: 'Add installed app', category: 'Action', run: () => setInstalledOpen(true) },
     { id: 'clear', label: 'Clear all data', category: 'Action', run: () => setDataAction('clear') },
     { id: 'reset', label: 'Reset demo data', category: 'Action', run: () => setDataAction('reset') },
     ...state.projects.map(item => ({ id: 'project-' + item.id, label: item.name, category: 'Project',
@@ -205,7 +222,8 @@ export default function App() {
         : page === 'notes' ? <NotesView notes={capture.notes} selected={capture.selected} projects={visible}
           onNew={() => addNote()} onSelect={capture.select} onEdit={capture.edit} onDelete={setDeleteNote} />
         : page === 'quick' ? <QuickAccessView shortcuts={quick.state.shortcuts} stacks={quick.state.stacks} projects={state.projects}
-          onForm={quick.setForm} onPin={quick.pin} onToggle={quick.toggle} onPreview={preview} />
+          onForm={quick.setForm} onPin={quick.pin} onToggle={quick.toggle} onPreview={preview}
+          onLaunch={launchShortcut} onInstalled={() => setInstalledOpen(true)} />
         : <SettingsView appearance={appearance} onData={setDataAction} counts={[
           ['projects', state.projects.length], ['tasks', agenda.state.tasks.length], ['notes', capture.allNotes.length],
           ['log entries', workLog.allEntries.length + agenda.state.completions.length + state.history.length],
@@ -214,7 +232,7 @@ export default function App() {
     </main>
     <div className="fade" aria-hidden="true" />
     <Dock page={page} onNavigate={navigate} inboxCount={capture.inbox.length} shortcuts={quick.state.shortcuts}
-      onPreview={preview} onAdd={() => quick.setForm({ kind: 'addShortcut' })} />
+      onLaunch={launchShortcut} onAdd={() => quick.setForm({ kind: 'addShortcut' })} />
     {notice ? <div id="toast" role="status">{notice}</div> : undoUntil > 0 &&
       <div id="toast" role="status">Workspace data updated. <button className="lnk undo-data" type="button" onClick={undoDataAction}>Undo</button></div>}
     {captureOpen && <FormDialog title="Quick Capture" submitLabel="Capture"
@@ -232,6 +250,9 @@ export default function App() {
       <p className="mut">{dataAction === 'clear' ? 'Remove projects, tasks, notes, logs and shortcuts from this workspace.'
         : 'Replace the current workspace with the original demo content.'} Your appearance settings stay the same.</p>
     </FormDialog>}
+    {installedOpen && <InstalledAppPicker existing={new Set(quick.state.shortcuts.flatMap(item => item.nativeAppId ?? []))}
+      canPin={quick.state.shortcuts.filter(item => item.pinned).length < maxDockPins}
+      onAdd={quick.addInstalled} onClose={() => setInstalledOpen(false)} />}
     {quick.form && <QuickDialog form={quick.form} projects={state.projects} onCancel={() => quick.setForm(null)} onSubmit={quick.submit} />}
     {agenda.form && <AgendaDialog form={agenda.form} projects={visible} today={agenda.today} onCancel={() => agenda.setForm(null)} onSubmit={agenda.submit} />}
     {form && <ProjectDialog form={form} onCancel={() => setForm(null)} onSubmit={submit} />}
